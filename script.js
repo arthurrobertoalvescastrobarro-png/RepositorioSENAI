@@ -1074,24 +1074,33 @@ function iniciarTema() {
    7. FILTRO DE PLATAFORMAS
 ========================================================= */
 
+
 function prepararFiltroPlataforma() {
-    if (!el.categoria || document.getElementById("filtroPlataforma")) return;
+    let filtro = document.getElementById("filtroPlataforma");
 
-    const filtro = document.createElement("select");
+    // Só cria o filtro se ele ainda não existir no HTML.
+    if (!filtro && el.categoria) {
+        filtro = document.createElement("select");
 
-    filtro.id = "filtroPlataforma";
-    filtro.setAttribute("aria-label", "Filtrar por plataforma");
+        filtro.id = "filtroPlataforma";
+        filtro.setAttribute("aria-label", "Filtrar por plataforma");
 
-    filtro.innerHTML = `
-        <option value="todas">Todas as plataformas</option>
-        <option value="PC">PC</option>
-        <option value="Console">Console</option>
-        <option value="Mobile">Mobile</option>
-    `;
+        filtro.innerHTML = `
+            <option value="todos">Todas as plataformas</option>
+            <option value="pc">PC</option>
+            <option value="console">Console</option>
+            <option value="mobile">Mobile</option>
+        `;
 
-    el.categoria.insertAdjacentElement("afterend", filtro);
-    filtro.addEventListener("change", filtrarJogos);
+        el.categoria.insertAdjacentElement("afterend", filtro);
+    }
+
+    // Registra o evento mesmo quando o filtro já existe no HTML.
+    if (filtro) {
+        filtro.onchange = filtrarJogos;
+    }
 }
+
 
 
 /* =========================================================
@@ -1185,41 +1194,70 @@ function renderizarOfertas() {
    9. PESQUISA, CATEGORIA, PLATAFORMA E ORDENAÇÃO
 ========================================================= */
 
+
 function filtrarJogos() {
-    const pesquisa = normalizarTexto(el.pesquisa?.value || "");
+    const pesquisa = normalizarTexto(el.pesquisa?.value || "").trim();
     const categoria = el.categoria?.value || "todos";
     const ordenacao = el.ordenacao?.value || "padrao";
-    const plataforma =
-        document.getElementById("filtroPlataforma")?.value || "todas";
+    const plataforma = document.getElementById("filtroPlataforma")?.value || "todos";
+
+    function normalizarCategoria(valor) {
+        return normalizarTexto(valor)
+            .trim()
+            .replace(/[\s_-]+/g, "-");
+    }
 
     let resultado = jogos.filter(jogo => {
-        const textoJogo = normalizarTexto(
-            `${jogo.nome} ${jogo.descricao} ${jogo.descricaoDetalhada} ${jogo.categorias.join(" ")}`
-        );
 
-        const correspondePesquisa = textoJogo.includes(pesquisa);
+        const textoJogo = normalizarTexto(`
+            ${jogo.nome}
+            ${jogo.descricao}
+            ${jogo.descricaoDetalhada}
+            ${jogo.categorias.join(" ")}
+        `);
+
+        const correspondePesquisa =
+            textoJogo.includes(pesquisa);
 
         const correspondeCategoria =
             categoria === "todos" ||
             jogo.categorias.some(item =>
-                normalizarTexto(item).replace(/\s+/g, "-") === categoria
+                normalizarCategoria(item) === normalizarCategoria(categoria)
             );
 
         const correspondePlataforma =
-            plataforma === "todas" ||
-            jogo.plataformas.includes(plataforma);
+            plataforma === "todos" ||
+            jogo.plataformas.some(item =>
+                normalizarTexto(item) === normalizarTexto(plataforma)
+            );
 
-        return correspondePesquisa && correspondeCategoria && correspondePlataforma;
+        return (
+            correspondePesquisa &&
+            correspondeCategoria &&
+            correspondePlataforma
+        );
     });
 
+    // Ordenação
     if (ordenacao === "menor-preco") {
-        resultado.sort((a, b) => (a.preco ?? Infinity) - (b.preco ?? Infinity));
+        resultado.sort((a, b) =>
+            (a.preco ?? Infinity) - (b.preco ?? Infinity)
+        );
+
     } else if (ordenacao === "maior-preco") {
-        resultado.sort((a, b) => (b.preco ?? -Infinity) - (a.preco ?? -Infinity));
+        resultado.sort((a, b) =>
+            (b.preco ?? -Infinity) - (a.preco ?? -Infinity)
+        );
+
     } else if (ordenacao === "a-z") {
-        resultado.sort((a, b) => a.nome.localeCompare(b.nome));
+        resultado.sort((a, b) =>
+            a.nome.localeCompare(b.nome, "pt-BR")
+        );
+
     } else if (ordenacao === "z-a") {
-        resultado.sort((a, b) => b.nome.localeCompare(a.nome));
+        resultado.sort((a, b) =>
+            b.nome.localeCompare(a.nome, "pt-BR")
+        );
     }
 
     renderizarJogos(resultado);
@@ -2262,44 +2300,31 @@ function renderizarRecomendacoes() {
 ========================================================= */
 
 function prepararBotaoEscolher() {
-    if (!document.getElementById("btnEscolherPorMim")) {
-        const botao = document.createElement("button");
+    const botaoCatalogo = document.getElementById("btnEscolherPorMim");
 
-        botao.id = "btnEscolherPorMim";
-        botao.type = "button";
-        botao.className = "nexus-feature-button";
-        botao.textContent = "🎲 Escolher por mim";
+    const botaoInicio = document.getElementById("btnEscolherInicio");
 
-        document.querySelector("#catalogo .page-heading")
-            ?.appendChild(botao);
-
-        botao.addEventListener("click", escolherJogoAleatorio);
+    // Registra o clique mesmo se o botão já estiver no HTML.
+    if (botaoCatalogo) {
+        botaoCatalogo.onclick = escolherJogoAleatorio;
     }
 
-    if (!document.getElementById("btnEscolherInicio")) {
-        const botaoInicio = document.createElement("button");
-
-        botaoInicio.id = "btnEscolherInicio";
-        botaoInicio.type = "button";
-        botaoInicio.className = "nexus-feature-button";
-        botaoInicio.textContent = "🎲 Escolher um jogo por mim";
-
-        botaoInicio.addEventListener("click", escolherJogoAleatorio);
-
-        document.querySelector("#inicio .home-discovery .section-heading")
-            ?.appendChild(botaoInicio);
+    if (botaoInicio) {
+        botaoInicio.onclick = escolherJogoAleatorio;
     }
 }
 
 function escolherJogoAleatorio() {
-    const lista = jogosFiltrados.length ? jogosFiltrados : jogos;
+    // Utiliza os resultados atuais dos filtros.
+    const lista = jogosFiltrados;
 
     if (!lista.length) {
-        notificar("Nenhum jogo encontrado para escolher.");
+        notificar("Nenhum jogo encontrado. Altere os filtros para tentar novamente.");
         return;
     }
 
-    const jogo = lista[Math.floor(Math.random() * lista.length)];
+    const indice = Math.floor(Math.random() * lista.length);
+    const jogo = lista[indice];
 
     navegarPara("catalogo");
     abrirDetalhesJogo(jogo.id);
